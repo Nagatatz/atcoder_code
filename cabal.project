@@ -23,4 +23,3 @@ allow-newer: witherable:containers,
              linear-generics:containers,
              indexed-traversable:containers,
              hashable:containers
-

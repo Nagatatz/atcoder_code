@@ -3,21 +3,20 @@
 #   使い方: scripts/run.sh contests/abc/117/C.hs [入力ファイル]
 #   入力ファイルを省略すると標準入力から読む。
 set -euo pipefail
-if [ $# -lt 1 ]; then
+if (( $# < 1 || $# > 2 )); then
   echo "usage: $0 <solution.hs> [input-file]" >&2
   exit 1
 fi
-src=$1
 root=$(cd "$(dirname "$0")/.." && pwd)
-src_abs=$(cd "$(dirname "$src")" && pwd)/$(basename "$src")
+# 入力ファイルの相対パスは呼び出し元から解決する。
+if (( $# == 2 )); then
+  exec < "$2"
+fi
 mkdir -p "$root/.solution"
 # 変更がなければコピーしない（不要な再ビルドを避ける）
-cmp -s "$src_abs" "$root/.solution/Main.hs" || cp "$src_abs" "$root/.solution/Main.hs"
+cmp -s -- "$1" "$root/.solution/Main.hs" || cp -- "$1" "$root/.solution/Main.hs"
 cd "$root"
-cabal build -v0 --flags=+atcoder main
-bin=$(cabal list-bin -v0 --flags=+atcoder main)
-if [ $# -ge 2 ]; then
-  "$bin" < "$2"
-else
-  "$bin"
-fi
+# 標準入力・標準出力を解答専用にする。
+cabal build -v0 --flags=+atcoder main </dev/null >&2
+bin=$(cabal list-bin -v0 --flags=+atcoder main </dev/null)
+exec "$bin"
