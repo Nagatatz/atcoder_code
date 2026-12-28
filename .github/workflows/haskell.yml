@@ -1,0 +1,46 @@
+name: Haskell
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install LLVM and native libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-15 libgsl-dev liblapack-dev libatlas-base-dev libglpk-dev
+          echo /usr/lib/llvm-15/bin >> "$GITHUB_PATH"
+
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        id: haskell
+        with:
+          ghc-version: '9.8.4'
+          cabal-version: '3.14.2.0'
+
+      - run: scripts/check-toolchain.sh
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.haskell.outputs.cabal-store }}
+          key: ubuntu-24.04-llvm15-${{ runner.arch }}-${{ steps.haskell.outputs.ghc-version }}-${{ steps.haskell.outputs.cabal-version }}-${{ hashFiles('atcoder.cabal', 'cabal.project', 'cabal.project.freeze') }}
+
+      - name: Build frozen dependencies
+        run: scripts/setup-hls.sh
+
+      - name: Run samples
+        run: scripts/test-samples.sh
+
+      - name: Compare type check failures
+        run: scripts/check-all.sh --check-baseline || { cat check-all.log; exit 1; }

@@ -6,4 +6,5 @@ cradle:
   direct:
     arguments:
       - "-XGHC2021"
+      - "-DATCODER"
       - "-Wall"

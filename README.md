@@ -18,7 +18,10 @@
 ├── template/Main.hs           提出用テンプレート（ByteString ベースの入力ヘルパー入り）
 ├── scripts/
 │   ├── run.sh                 1 つの解答をジャッジ設定でビルドして実行
+│   ├── check-toolchain.sh     GHC、cabal、LLVM のバージョンを確認
+│   ├── test-samples.sh        実行結果と期待出力を比較
 │   ├── check-all.sh           全解答を型検査
+│   ├── known-failures.txt     既知の型検査失敗の一覧
 │   └── setup-hls.sh           haskell-language-server 用の準備
 ├── atcoder.cabal              ジャッジの submission.cabal と同じ依存・言語設定
 ├── cabal.project              ジャッジの cabal.project（-O2 / -fllvm など）
@@ -61,12 +64,36 @@ scripts/run.sh contests/abc/117/C.hs input.txt
 `run.sh` は対象ファイルを `.solution/Main.hs`（git 管理外）にコピーし、
 `atcoder.cabal` の実行ファイル `main` として **ジャッジと同じ設定（-O2 -fllvm、freeze 済み依存）** でビルドして実行します。
 
-全解答の型検査:
+入力ファイルの相対パスは呼び出し元のディレクトリが基準です。
+`.solution/Main.hs` を共有するため、同一ディレクトリでの実行は1つずつ行ってください。
+
+## サンプルと型検査
+
+初回は下の「環境構築」に沿ってツールを用意します。ネイティブ環境では先に `cabal update` を実行してください。
+リポジトリのルートで次の順に実行すると、[GitHub Actions](.github/workflows/haskell.yml) と同じ検査ができます。
 
 ```sh
-cabal build --flags=+atcoder --only-dependencies main   # 初回のみ（依存ライブラリのビルド）
-scripts/check-all.sh                                     # 失敗したファイルは check-all.log に出る
+scripts/check-toolchain.sh               # GHC 9.8.4、cabal 3.14.2.0、LLVM 15 の opt と llc
+scripts/setup-hls.sh                     # freeze に従って依存をビルド
+scripts/test-samples.sh
+scripts/check-all.sh --check-baseline
 ```
+
+`test-samples.sh` は [ABC117 C の入出力例3件](https://atcoder.jp/contests/abc117/tasks/abc117_c)、
+ABC131 A の2件、鉄則本 A01 の1件を `run.sh` で実行します。標準入力と入力ファイルの両方を使い、
+ビルドや実行が失敗した場合、または改行を含めて標準出力が異なる場合に停止します。提出は行いません。
+
+`check-all.sh` は `contests/`、`books/`、`template/` 以下の各 `.hs` を
+`-fno-code -XGHC2021 -DATCODER` で検査し、エラーを `check-all.log` に記録します。
+移行時の結果は解答281件とテンプレート1件のうち276件成功、6件失敗です。
+
+- 引数なしでは、1件でも失敗すると終了コードが非ゼロになります。
+- `--check-baseline` は失敗したパスが [既知の6件](scripts/known-failures.txt) と一致すれば成功します。
+  失敗の追加、入れ替わり、解消があれば差分を表示して失敗します。既知の問題を直したときは、
+  ログで解消を確認してから該当行を削除し、もう一度検査してください。
+
+PR と `master` への push でこの検査を実施します。CI ではツールのバージョンと Cabal 設定に応じて
+依存のビルド結果をキャッシュします。型検査だけでは各解答の正答性は判断できません。
 
 ## テンプレート
 
@@ -117,18 +144,19 @@ acc config default-template haskell
 ```sh
 # 初回: イメージ作成。公式スクリプトと同じ手順で GHC 9.8.4 / cabal 3.14.2.0 を入れ、
 # 依存 89 パッケージを -O2 -fllvm で事前ビルドするため、かなり時間がかかります（数十分程度）
-docker compose build
+docker compose up -d --build atcoder
+docker compose exec -T atcoder scripts/check-toolchain.sh
 
-# 解答を実行（対話入力）
-docker compose run --rm atcoder scripts/run.sh contests/abc/117/C.hs
+# 同じコンテナでサンプルと型検査を実行する
+docker compose exec -T atcoder scripts/test-samples.sh
+docker compose exec -T atcoder scripts/check-all.sh --check-baseline
 
-# ファイルを標準入力に流す（-T で疑似 TTY を無効にする）
-docker compose run --rm -T atcoder scripts/run.sh contests/abc/117/C.hs < input.txt
+# 解答を実行する。ファイルを流すときは -T で疑似 TTY を無効にする
+docker compose exec atcoder scripts/run.sh contests/abc/117/C.hs
+docker compose exec -T atcoder scripts/run.sh contests/abc/117/C.hs < input.txt
 
-# コンテナ内でシェルを開いて作業する
-docker compose run --rm atcoder
-#   $ scripts/run.sh contests/abc/117/C.hs
-#   $ scripts/check-all.sh
+# 作業後に停止する。次回は docker compose up -d atcoder で再開できる
+docker compose stop atcoder
 ```
 
 リポジトリはコンテナの `/workspace` にマウントされます。ビルド結果（`dist-newstyle/`）もリポジトリ内に残るので、2 回目以降は速くなります。
@@ -291,6 +319,7 @@ which opt llc     # LLVM 15 の opt / llc が見えること
 
 ```sh
 cd atcoder_code
+scripts/check-toolchain.sh
 cabal update
 
 # freeze（cabal.project.freeze）どおりに依存 89 パッケージ（とその依存）を -O2 -fllvm でビルド。
@@ -301,13 +330,12 @@ scripts/setup-hls.sh
 
 # 動作確認: テンプレートの main は 1 行目の n と 2 行目の数の合計を出力する
 printf '3\n1 2 3\n' | scripts/run.sh template/Main.hs    # → 9 (= 3 + 1 + 2 + 3)
-scripts/run.sh contests/abc/117/C.hs                       # 標準入力から読む
+printf '2 5\n10 12 1 2 14\n' | scripts/run.sh contests/abc/117/C.hs    # → 5
 
-# 全解答の型チェック（失敗したファイルは check-all.log に出る）
-scripts/check-all.sh
+# CI と同じ検査
+scripts/test-samples.sh
+scripts/check-all.sh --check-baseline
 ```
-
-`scripts/check-all.sh` は 2026-10 時点で 282 ファイル中 6 ファイルが失敗します（書きかけ・バグのある解答で、環境の問題ではありません）。
 
 #### c-4. IntelliJ IDEA の設定（Ultimate / 無料版共通）
 
