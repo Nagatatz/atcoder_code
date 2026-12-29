@@ -42,5 +42,8 @@ jobs:
       - name: Run samples
         run: scripts/test-samples.sh
 
+      - name: Test local sample runner
+        run: scripts/test-run-samples.sh
+
       - name: Compare type check failures
         run: scripts/check-all.sh --check-baseline || { cat check-all.log; exit 1; }
