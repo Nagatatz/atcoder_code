@@ -17,4 +17,4 @@ main = do
   let fl = head xs + k - last xs
   let ds = calcDist xs
   let distMax =  maximum(fl:ds)
-  print k - distMax
+  print $ k - distMax

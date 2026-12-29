@@ -11,7 +11,7 @@ getKaiNum :: [[Int]] -> Int -> Int -> Int
 getKaiNum [] a b = 0
 getKaiNum (x : xs) a b = m + getKaiNum xs a b
   where
-    [s, t] = map . show x
+    [s, t] = map show x
     n = read (s ++ t ++ reverse s) :: Int
     m = if n >= a && n <= b then 1 else 0
 

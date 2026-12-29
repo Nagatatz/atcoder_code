@@ -8,6 +8,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 mkdir -p .solution
 [ -f .solution/Main.hs ] || cp template/Main.hs .solution/Main.hs
-cabal build -v1 --flags=+atcoder --only-dependencies --write-ghc-environment-files=always main
+cabal build -v1 --flags=+atcoder --only-dependencies main
+# 依存がキャッシュ済みでもローカルのパッケージ DB を作る。編集中の解答はビルドしない。
+cabal build -v1 --flags=+atcoder --only-configure --write-ghc-environment-files=always main
 ls .ghc.environment.* >/dev/null
 echo "HLS の準備完了: $(ls .ghc.environment.*)"

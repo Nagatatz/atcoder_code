@@ -1,6 +1,2 @@
-books/tessoku-book/B14.hs
-contests/abc/090/B.hs
-contests/abc/160/C.hs
-contests/agc/002/A.hs
 contests/agc/044/B.hs
 contests/others/nomura2020/D.hs

@@ -21,8 +21,9 @@
 │   ├── run-samples.sh         手元の入出力をまとめて実行・比較
 │   ├── build-solution.sh      上記 2 つのスクリプトの共通ビルド処理
 │   ├── check-toolchain.sh     GHC、cabal、LLVM のバージョンを確認
-│   ├── test-samples.sh        固定のサンプル 6 件を検査
+│   ├── test-samples.sh        固定の入出力 18 件を検査
 │   ├── test-run-samples.sh    一括実行の動作を検査
+│   ├── test-check-all.sh      初回の型検査と既知一覧の照合を検査
 │   ├── check-all.sh           全解答を型検査
 │   ├── known-failures.txt     既知の型検査失敗の一覧
 │   └── setup-hls.sh           haskell-language-server 用の準備
@@ -110,14 +111,19 @@ docker compose exec -T atcoder scripts/run-samples.sh --timeout 5 books/tessoku-
 
 ```sh
 scripts/check-toolchain.sh               # GHC 9.8.4、cabal 3.14.2.0、LLVM 15 の opt と llc
-scripts/setup-hls.sh                     # freeze に従って依存をビルド
+scripts/setup-hls.sh                     # 固定依存とローカルのパッケージ DB を準備
+scripts/test-check-all.sh
 scripts/test-samples.sh
 scripts/test-run-samples.sh
 scripts/check-all.sh --check-baseline
 ```
 
+`test-check-all.sh` は一時ディレクトリで、サンプルをビルドする前に `setup-hls.sh` だけで
+型検査ができることを確かめます。型エラーと import 不足も再現し、失敗の追加・解消・入れ替わりを検査します。
+
 `test-samples.sh` は [ABC117 C の入出力例3件](https://atcoder.jp/contests/abc117/tasks/abc117_c)、
-ABC131 A の2件、鉄則本 A01 の1件を `run.sh` で実行します。標準入力と入力ファイルの両方を使い、
+ABC131 A の2件、鉄則本 A01 の1件と、下表で修正した4問の境界や分岐を確かめる12件を
+`run.sh` で実行します。標準入力と入力ファイルの両方を使い、
 ビルドや実行が失敗した場合、または改行を含めて標準出力が異なる場合に停止します。提出は行いません。
 
 `test-run-samples.sh` は一時的な解答と入出力を使い、一括実行のビルド回数、比較結果、異常終了、
@@ -125,15 +131,33 @@ ABC131 A の2件、鉄則本 A01 の1件を `run.sh` で実行します。標準
 
 `check-all.sh` は `contests/`、`books/`、`template/` 以下の各 `.hs` を
 `-fno-code -XGHC2021 -DATCODER` で検査し、エラーを `check-all.log` に記録します。
-移行時の結果は解答281件とテンプレート1件のうち276件成功、6件失敗です。
+解答281件とテンプレート1件のうち、280件成功、2件失敗です。
 
 - 引数なしでは、1件でも失敗すると終了コードが非ゼロになります。
-- `--check-baseline` は失敗したパスが [既知の6件](scripts/known-failures.txt) と一致すれば成功します。
+- `--check-baseline` は失敗したパスが [既知の2件](scripts/known-failures.txt) と一致すれば成功します。
   失敗の追加、入れ替わり、解消があれば差分を表示して失敗します。既知の問題を直したときは、
   ログで解消を確認してから該当行を削除し、もう一度検査してください。
 
 PR と `master` への push でこの検査を実施します。CI ではツールのバージョンと Cabal 設定に応じて
 依存のビルド結果をキャッシュします。型検査だけでは各解答の正答性は判断できません。
+
+### 型検査で失敗したとき
+
+正常な解答にも `can't find a package database` が出る場合は、まず `scripts/setup-hls.sh` を実行してください。
+依存がすべてキャッシュ済みだと、依存のビルドだけでは作業ディレクトリのパッケージ DB が作られないことが
+あります。`setup-hls.sh` は `main` の構成まで行い、編集中の `.solution/Main.hs` をコンパイルせずに
+型検査と HLS の準備をします。
+
+移行時の6件は、DB を準備した後でも GHC 9.8.4 で再現した解答側のエラーです。
+
+| 解答 | 原因 | 対応 |
+| --- | --- | --- |
+| [鉄則本 B14](books/tessoku-book/B14.hs) | 左半分の部分和を整列する式で開き括弧が欠落 | 右半分と同じく `sort (map sum …)` に修正 |
+| [ABC090 B](contests/abc/090/B.hs) | `map . show x` で文字列を関数として合成 | `map show x` で各要素を文字列化 |
+| [ABC160 C](contests/abc/160/C.hs) | `print k` の結果から整数を引いていた | 差を計算してから `print` |
+| [AGC002 A](contests/agc/002/A.hs) | `fromJust` がスコープ外 | `Data.Maybe` から明示的に import |
+| [AGC044 B](contests/agc/044/B.hs) | 座標のリストと整数、可変ベクトルの操作と値が混在 | 未完のため失敗として記録 |
+| [NOMURA2020 D](contests/others/nomura2020/D.hs) | 不正な型 `[Int, Int]` と式が欠けた `do` ブロック | 未完のため失敗として記録 |
 
 ## テンプレート
 
@@ -188,6 +212,8 @@ docker compose up -d --build atcoder
 docker compose exec -T atcoder scripts/check-toolchain.sh
 
 # 同じコンテナでサンプルと型検査を実行する
+docker compose exec -T atcoder scripts/setup-hls.sh
+docker compose exec -T atcoder scripts/test-check-all.sh
 docker compose exec -T atcoder scripts/test-samples.sh
 docker compose exec -T atcoder scripts/test-run-samples.sh
 docker compose exec -T atcoder scripts/check-all.sh --check-baseline
@@ -366,14 +392,14 @@ cabal update
 # freeze（cabal.project.freeze）どおりに依存 89 パッケージ（とその依存）を -O2 -fllvm でビルド。
 # 初回は数十分かかります（こちらの Linux 環境で約 40 分）。2 回目以降は cabal のストアから使われます。
 scripts/setup-hls.sh
-#  ↑ 中身は cabal build --flags=+atcoder --only-dependencies --write-ghc-environment-files=always main
-#    で、HLS 用の .ghc.environment.* も作ります
+#  ↑ 固定依存をビルドし、main の構成と HLS 用の .ghc.environment.* の生成を行います
 
 # 動作確認: テンプレートの main は 1 行目の n と 2 行目の数の合計を出力する
 printf '3\n1 2 3\n' | scripts/run.sh template/Main.hs    # → 9 (= 3 + 1 + 2 + 3)
 printf '2 5\n10 12 1 2 14\n' | scripts/run.sh contests/abc/117/C.hs    # → 5
 
 # CI と同じ検査
+scripts/test-check-all.sh
 scripts/test-samples.sh
 scripts/test-run-samples.sh
 scripts/check-all.sh --check-baseline
