@@ -18,8 +18,11 @@
 ├── template/Main.hs           提出用テンプレート（ByteString ベースの入力ヘルパー入り）
 ├── scripts/
 │   ├── run.sh                 1 つの解答をジャッジ設定でビルドして実行
+│   ├── run-samples.sh         手元の入出力をまとめて実行・比較
+│   ├── build-solution.sh      上記 2 つのスクリプトの共通ビルド処理
 │   ├── check-toolchain.sh     GHC、cabal、LLVM のバージョンを確認
-│   ├── test-samples.sh        実行結果と期待出力を比較
+│   ├── test-samples.sh        固定のサンプル 6 件を検査
+│   ├── test-run-samples.sh    一括実行の動作を検査
 │   ├── check-all.sh           全解答を型検査
 │   ├── known-failures.txt     既知の型検査失敗の一覧
 │   └── setup-hls.sh           haskell-language-server 用の準備
@@ -64,8 +67,41 @@ scripts/run.sh contests/abc/117/C.hs input.txt
 `run.sh` は対象ファイルを `.solution/Main.hs`（git 管理外）にコピーし、
 `atcoder.cabal` の実行ファイル `main` として **ジャッジと同じ設定（-O2 -fllvm、freeze 済み依存）** でビルドして実行します。
 
-入力ファイルの相対パスは呼び出し元のディレクトリが基準です。
-`.solution/Main.hs` を共有するため、同一ディレクトリでの実行は1つずつ行ってください。
+解答と入力ファイルの相対パスは呼び出し元のディレクトリが基準です。
+下の一括実行と `.solution/Main.hs` を共有するため、同じ作業ツリーでは1つずつ実行してください。
+
+### 手元のサンプルをまとめて比較する
+
+`scripts/run-samples.sh [--timeout 秒] <解答.hs> <サンプルディレクトリ>` は解答を1回だけビルドし、
+各入力に対して同じ実行ファイルを起動します。例えば、整数を2乗する鉄則本 A01 を次の2件で試せます。
+
+```sh
+samples=$(mktemp -d ./samples.XXXXXX)
+printf '3\n' > "$samples/01.in"
+printf '9\n' > "$samples/01.out"
+printf '12\n' > "$samples/02.in"
+printf '144\n' > "$samples/02.out"
+scripts/run-samples.sh books/tessoku-book/A01.hs "$samples"
+# PASS 01
+# PASS 02
+# pass=2 fail=0
+```
+
+Docker ではリポジトリ内に同じファイルを用意し、起動済みのコンテナで実行します。
+次の例は1件あたりの制限を5秒に変更します。
+
+```sh
+docker compose exec -T atcoder scripts/run-samples.sh --timeout 5 books/tessoku-book/A01.hs "$samples"
+```
+
+- 相対パスは呼び出し元が基準です。指定ディレクトリ直下の `*.in` と同名の `*.out` を組にし、
+  ファイル名のバイト順に実行します。両方とも Git 管理外です。
+- 標準出力を空白や末尾の改行も含めて比較します。不一致なら `diff -u`（`-` が期待値、`+` が実際の出力）、
+  異常終了なら解答の終了値、時間切れなら `TIMEOUT` を表示し、次の入力に進みます。標準エラーは比較しません。
+- 制限は正の整数秒で、既定は1件2秒です。ビルド時間は含みません。GNU `timeout`（Docker には導入済み）が必要です。
+  終了要求に応じない場合はさらに1秒後に強制終了します。
+- 全件成功なら終了値は `0`、1件でも失敗すれば `1` です。引数の誤り、サンプルなし、片方のファイルの欠落、
+  ビルド失敗などの準備エラーでは解答を実行せず `2` で終了します。
 
 ## サンプルと型検査
 
@@ -76,12 +112,16 @@ scripts/run.sh contests/abc/117/C.hs input.txt
 scripts/check-toolchain.sh               # GHC 9.8.4、cabal 3.14.2.0、LLVM 15 の opt と llc
 scripts/setup-hls.sh                     # freeze に従って依存をビルド
 scripts/test-samples.sh
+scripts/test-run-samples.sh
 scripts/check-all.sh --check-baseline
 ```
 
 `test-samples.sh` は [ABC117 C の入出力例3件](https://atcoder.jp/contests/abc117/tasks/abc117_c)、
 ABC131 A の2件、鉄則本 A01 の1件を `run.sh` で実行します。標準入力と入力ファイルの両方を使い、
 ビルドや実行が失敗した場合、または改行を含めて標準出力が異なる場合に停止します。提出は行いません。
+
+`test-run-samples.sh` は一時的な解答と入出力を使い、一括実行のビルド回数、比較結果、異常終了、
+時間切れ、入力の不足などを検査します。
 
 `check-all.sh` は `contests/`、`books/`、`template/` 以下の各 `.hs` を
 `-fno-code -XGHC2021 -DATCODER` で検査し、エラーを `check-all.log` に記録します。
@@ -149,6 +189,7 @@ docker compose exec -T atcoder scripts/check-toolchain.sh
 
 # 同じコンテナでサンプルと型検査を実行する
 docker compose exec -T atcoder scripts/test-samples.sh
+docker compose exec -T atcoder scripts/test-run-samples.sh
 docker compose exec -T atcoder scripts/check-all.sh --check-baseline
 
 # 解答を実行する。ファイルを流すときは -T で疑似 TTY を無効にする
@@ -334,6 +375,7 @@ printf '2 5\n10 12 1 2 14\n' | scripts/run.sh contests/abc/117/C.hs    # → 5
 
 # CI と同じ検査
 scripts/test-samples.sh
+scripts/test-run-samples.sh
 scripts/check-all.sh --check-baseline
 ```
 

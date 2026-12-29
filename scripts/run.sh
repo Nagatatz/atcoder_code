@@ -12,11 +12,6 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 if (( $# == 2 )); then
   exec < "$2"
 fi
-mkdir -p "$root/.solution"
-# 変更がなければコピーしない（不要な再ビルドを避ける）
-cmp -s -- "$1" "$root/.solution/Main.hs" || cp -- "$1" "$root/.solution/Main.hs"
+bin=$("$root/scripts/build-solution.sh" "$1")
 cd "$root"
-# 標準入力・標準出力を解答専用にする。
-cabal build -v0 --flags=+atcoder main </dev/null >&2
-bin=$(cabal list-bin -v0 --flags=+atcoder main </dev/null)
 exec "$bin"
