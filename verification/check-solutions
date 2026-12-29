@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+tmp=$(mktemp -d)
+tmp=$(cd "$tmp" && pwd)
+trap 'rm -rf "$tmp"' EXIT
+
+# 作業中の .solution と dist-newstyle に触れず、freeze 済みの依存を再利用する。
+cp atcoder.cabal cabal.project cabal.project.freeze LICENSE "$tmp/"
+mkdir "$tmp/.solution"
+cd "$tmp"
+
+build_solution() {
+  cp "$root/$2" .solution/Main.hs
+  cabal build --offline -v0 --flags=+atcoder main
+  cp "$(cabal list-bin --offline -v0 --flags=+atcoder main)" "$1"
+}
+
+# 各試験の Main のオブジェクトとインターフェースを分ける。
+build_test() {
+  mkdir "$1-obj"
+  cabal exec --offline -v0 -- ghc -v0 -XGHC2021 -Wall -threaded \
+    -outputdir "$1-obj" -o "$1" "$root/verification/$2"
+}
+
+build_solution median contests/abc/094/C.hs
+build_solution books contests/abc/172/C.hs
+build_test check CheckSolutions.hs
+build_test wrong-median wrong/Median.hs
+build_test wrong-books wrong/Books.hs
+./check ./median ./books ./wrong-median ./wrong-books
