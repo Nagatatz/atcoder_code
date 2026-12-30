@@ -28,7 +28,14 @@ for path in "$solution" "$problem"; do
   fi
 done
 
-mkdir -p -- "$(dirname -- "$problem")"
+# A/../A の親を mkdir -p すると A 自体が先にできる。最後の .. までは実在を確かめる。
+if [[ $problem == */../* && ! -d ${problem%/../*}/.. ]]; then
+  echo "親ディレクトリをたどれません: ${problem%/../*}/.." >&2
+  exit 2
+fi
+if [[ $problem == */* ]]; then
+  mkdir -p -- "${problem%/*}/"
+fi
 mkdir -- "$problem"
 # コピーが完了してから解答名を付ける。確認後に同名の解答ができても link は上書きしない。
 tmp=''

@@ -19,7 +19,7 @@ expect_exit() {
   fi
 }
 
-for name in '' . .. 'A/' A.hs; do
+for name in '' . .. 'A/' A.hs A/../A A.hs/../A; do
   expect_exit 2 new "$name"
 done
 expect_exit 2
@@ -27,6 +27,15 @@ expect_exit 2 new
 expect_exit 2 new A B
 expect_exit 2 unknown A
 [[ ! -e A && ! -e A.hs ]]
+
+# 実在する親からの相対指定は使える。末尾の改行も親名の一部として扱う。
+mkdir child
+(cd child && expect_exit 0 new ../P)
+cmp "$root/template/Main.hs" P.hs
+[[ -d P ]]
+expect_exit 0 new $'round\n/A'
+cmp "$root/template/Main.hs" $'round\n/A.hs'
+[[ -d $'round\n/A' && ! -e round ]]
 
 # 既存の親は再利用し、別問題の解答や入出力には触れない。
 a='my contest/A'
@@ -39,12 +48,14 @@ for problem in "$a" "$b"; do
 done
 expect_exit 2 test "$a"
 grep -Fxq "サンプルがありません: $PWD/$a" errors
+printf '5\n' > "$a/02.out"
+expect_exit 2 test "$a"
+grep -Fxq "入力がありません: $PWD/$a/02.in" errors
 printf '3\n1 2 3\n' > "$a/01.in"
 expect_exit 2 test "$a"
 grep -Fxq "期待出力を読めません: $PWD/$a/01.out" errors
 printf '9\n' > "$a/01.out"
 printf '2\n-1 4\n' > "$a/02.in"
-printf '5\n' > "$a/02.out"
 expect_exit 0 test "$a"
 printf 'PASS 01\nPASS 02\npass=2 fail=0\n' | diff -u - result
 
