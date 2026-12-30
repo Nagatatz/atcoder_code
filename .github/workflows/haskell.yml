@@ -48,5 +48,8 @@ jobs:
       - name: Test local sample runner
         run: scripts/test-run-samples.sh
 
+      - name: Set up a problem and test its samples
+        run: scripts/test-problem.sh
+
       - name: Compare type check failures
         run: scripts/check-all.sh --check-baseline || { cat check-all.log; exit 1; }

@@ -17,12 +17,14 @@
 │   └── tessoku-book/          「競技プログラミングの鉄則」演習問題 (A01.hs, B01.hs …)
 ├── template/Main.hs           提出用テンプレート（ByteString ベースの入力ヘルパー入り）
 ├── scripts/
+│   ├── problem.sh             解答とサンプル用ディレクトリを作成・一括実行
 │   ├── run.sh                 1 つの解答をジャッジ設定でビルドして実行
 │   ├── run-samples.sh         手元の入出力をまとめて実行・比較
 │   ├── build-solution.sh      上記 2 つのスクリプトの共通ビルド処理
 │   ├── check-toolchain.sh     GHC、cabal、LLVM のバージョンを確認
 │   ├── test-samples.sh        固定の入出力 18 件を検査
 │   ├── test-run-samples.sh    一括実行の動作を検査
+│   ├── test-problem.sh        問題の作成・既存ファイルの保護と一括実行を検査
 │   ├── test-check-all.sh      初回の型検査と既知一覧の照合を検査
 │   ├── check-all.sh           全解答を型検査
 │   ├── known-failures.txt     既知の型検査失敗の一覧
@@ -56,6 +58,38 @@
 ジャッジ側の設定が更新されたらこの 3 ファイルを差し替えてください。
 
 ## 解答の実行
+
+### 新しい問題を始める
+
+`scripts/problem.sh new <問題パス>` で [テンプレート](#テンプレート) をコピーし、
+`scripts/problem.sh test <問題パス>` で手元のサンプルを比較します。
+問題パスには末尾の `.hs` や `/` を付けません。相対パスは呼び出し元が基準です。
+
+次の例は、テンプレートのまま動かせる練習用の入出力です。1 行目の整数と 2 行目の数の合計を出力します。
+
+```sh
+p=contests/abc/430/A
+scripts/problem.sh new "$p" && {
+  printf '3\n1 2 3\n' > "$p/01.in"
+  printf '9\n' > "$p/01.out"
+  printf '2\n-1 4\n' > "$p/02.in"
+  printf '5\n' > "$p/02.out"
+  scripts/problem.sh test "$p"
+}
+# PASS 01
+# PASS 02
+# pass=2 fail=0
+```
+
+- `new` は不足する親ディレクトリ、解答 `A.hs`、空のサンプル用ディレクトリ `A/` を作ります。
+  `A.hs` と `A/` の一方でも存在すれば、リンク切れも含めて上書きせずに終了します。
+  解答の作成にはハードリンクを使えるファイルシステムが必要です。
+- 実際の問題では `A.hs` を編集し、`A/` に同名の `.in` と `.out` を自分で保存します。
+  編集後は `scripts/problem.sh test "$p"` だけを繰り返します。サンプルの取得や提出は行いません。
+- `test` は下記の `scripts/run-samples.sh "$p.hs" "$p"` を実行し、結果と終了値をそのまま返します。
+  入出力の置き場や制限時間を変える場合は `run-samples.sh` を直接使います。
+
+### 1 件の入力で実行する
 
 ```sh
 # 標準入力から読む
@@ -115,6 +149,7 @@ scripts/setup-hls.sh                     # 固定依存とローカルのパッ�
 scripts/test-check-all.sh
 scripts/test-samples.sh
 scripts/test-run-samples.sh
+scripts/test-problem.sh
 scripts/check-all.sh --check-baseline
 ```
 
@@ -128,6 +163,9 @@ ABC131 A の2件、鉄則本 A01 の1件と、下表で修正した4問の境界
 
 `test-run-samples.sh` は一時的な解答と入出力を使い、一括実行のビルド回数、比較結果、異常終了、
 時間切れ、入力の不足などを検査します。
+
+`test-problem.sh` はリポジトリ外の一時ディレクトリで問題を作成し、既存の解答や入出力の保護と、
+実際にビルドしたテンプレートでの一致・不一致・入出力の不足を検査します。
 
 `check-all.sh` は `contests/`、`books/`、`template/` 以下の各 `.hs` を
 `-fno-code -XGHC2021 -DATCODER` で検査し、エラーを `check-all.log` に記録します。
@@ -172,11 +210,7 @@ PR と `master` への push でこの検査を実施します。CI ではツー�
 | `getString` / `getStringList` | 1 行の文字列 / 空白区切りの文字列 |
 | `printList`, `yesNo` | 出力用 |
 
-新しい問題を始めるときはコピーして使います。
-
-```sh
-mkdir -p contests/abc/430 && cp template/Main.hs contests/abc/430/A.hs
-```
+新しい問題へのコピーとサンプル実行は [新しい問題を始める](#新しい問題を始める) を参照してください。
 
 [atcoder-cli (acc)](https://github.com/Tatamo/atcoder-cli) を使う場合は、テンプレートディレクトリを作って `acc` に登録できます。
 
@@ -216,6 +250,7 @@ docker compose exec -T atcoder scripts/setup-hls.sh
 docker compose exec -T atcoder scripts/test-check-all.sh
 docker compose exec -T atcoder scripts/test-samples.sh
 docker compose exec -T atcoder scripts/test-run-samples.sh
+docker compose exec -T atcoder scripts/test-problem.sh
 docker compose exec -T atcoder scripts/check-all.sh --check-baseline
 
 # 解答を実行する。ファイルを流すときは -T で疑似 TTY を無効にする
@@ -402,6 +437,7 @@ printf '2 5\n10 12 1 2 14\n' | scripts/run.sh contests/abc/117/C.hs    # → 5
 scripts/test-check-all.sh
 scripts/test-samples.sh
 scripts/test-run-samples.sh
+scripts/test-problem.sh
 scripts/check-all.sh --check-baseline
 ```
 
