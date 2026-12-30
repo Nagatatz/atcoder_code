@@ -38,8 +38,10 @@ for problem in "$a" "$b"; do
   diff -ru empty "$problem"
 done
 expect_exit 2 test "$a"
+grep -Fxq "サンプルがありません: $PWD/$a" errors
 printf '3\n1 2 3\n' > "$a/01.in"
 expect_exit 2 test "$a"
+grep -Fxq "期待出力を読めません: $PWD/$a/01.out" errors
 printf '9\n' > "$a/01.out"
 printf '2\n-1 4\n' > "$a/02.in"
 printf '5\n' > "$a/02.out"
@@ -88,6 +90,20 @@ expect_exit 2 new G
 ln -s missing H
 expect_exit 2 new H
 [[ $(readlink H) == missing && ! -e H.hs && ! -e missing ]]
+
+# 作成前の確認後、解答名を付ける直前に別の作業で解答が保存された状況を再現する。
+mkdir wrappers
+real_link=$(command -v link)
+export real_link
+cat > wrappers/link <<'SH'
+#!/usr/bin/env bash
+set -eu
+echo 'keep' > "$(dirname "$0")/../race.hs"
+exec "$real_link" "$@"
+SH
+chmod +x wrappers/link
+PATH="$PWD/wrappers:$PATH" expect_exit 1 new race
+[[ $(<race.hs) == keep && ! -e race ]]
 
 # テンプレートが無いコピーで展開に失敗しても作成途中の問題は残さない。
 mkdir scripts
