@@ -39,6 +39,9 @@ jobs:
       - name: Build frozen dependencies
         run: scripts/setup-hls.sh
 
+      - name: Test type checks in a fresh project
+        run: scripts/test-check-all.sh
+
       - name: Run samples
         run: scripts/test-samples.sh
 

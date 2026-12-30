@@ -1,4 +1,5 @@
 import qualified Data.ByteString.Char8 as BS
+import Data.Maybe (fromJust)
 
 readInt = fst . fromJust . BS.readInt
 readIntList = map readInt . BS.words

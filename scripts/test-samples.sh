@@ -22,6 +22,26 @@ sample contests/abc/117/C.hs $'100 1\n-100000' 0
 sample contests/abc/131/A.hs 1123 Bad
 sample contests/abc/131/A.hs 1234 Good
 
+# B14 は左半分だけで作れる和、両側が必要な和、作れない和。
+sample books/tessoku-book/B14.hs $'4 10\n6 4 2 9' Yes
+sample books/tessoku-book/B14.hs $'4 13\n6 4 2 9' Yes
+sample books/tessoku-book/B14.hs $'3 8\n1 3 6' No
+
+# ABC090 B は両端が回文の区間、その内側、5 桁全体。
+sample contests/abc/090/B.hs '10001 10101' 2
+sample contests/abc/090/B.hs '10002 10100' 0
+sample contests/abc/090/B.hs '10000 99999' 900
+
+# ABC160 C は最大の間隔が円の原点をまたぐ場合と、またがない場合。
+sample contests/abc/160/C.hs $'20 3\n2 5 8' 6
+sample contests/abc/160/C.hs $'20 3\n1 5 17' 8
+
+# AGC002 A は 0 を含む区間、正のみ、負が奇数個と偶数個。
+sample contests/agc/002/A.hs '-2 0' Zero
+sample contests/agc/002/A.hs '1 2' Positive
+sample contests/agc/002/A.hs '-3 -1' Negative
+sample contests/agc/002/A.hs '-4 -1' Positive
+
 # リポジトリ外からの相対パス指定でも入力ファイルを読み込めること。
 root=$PWD
 echo "RUN books/tessoku-book/A01.hs (7)"

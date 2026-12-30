@@ -32,6 +32,6 @@ main = do
   [n, k] <- getIntList
   as <- getIntList
   let (fs, ss) = splitAt (n `div` 2) as
-  let fs' = VU.fromList (sort map sum (powerset fs)))
+  let fs' = VU.fromList (sort (map sum (powerset fs)))
   let ss' = VU.fromList (0 : sort (map sum (powerset ss)))
   putStrLn $ if search 0 fs' ss' k (VU.length fs' - 1) (VU.length ss' - 1) then "Yes" else "No"
